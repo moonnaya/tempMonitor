@@ -1,0 +1,6 @@
+# LF en el repositorio y al hacer checkout: los scripts de bash, gradlew y la configuración de
+# Mosquitto se rompen con CRLF (se ejecutan en Linux/Docker).
+* text=auto eol=lf
+*.bat text eol=crlf
+*.jar binary
+*.png binary
