@@ -1,4 +1,4 @@
-package com.jfjara.tempstation.data
+package io.github.moonnaya.tempstation.data
 
 import java.io.IOException
 import java.util.concurrent.TimeUnit

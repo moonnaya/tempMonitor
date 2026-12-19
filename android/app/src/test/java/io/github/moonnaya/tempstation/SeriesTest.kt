@@ -1,10 +1,10 @@
-package com.jfjara.tempstation
+package io.github.moonnaya.tempstation
 
-import com.jfjara.tempstation.data.Point
-import com.jfjara.tempstation.data.Series
-import com.jfjara.tempstation.ui.decimalsFor
-import com.jfjara.tempstation.ui.niceTicks
-import com.jfjara.tempstation.ui.yRange
+import io.github.moonnaya.tempstation.data.Point
+import io.github.moonnaya.tempstation.data.Series
+import io.github.moonnaya.tempstation.ui.decimalsFor
+import io.github.moonnaya.tempstation.ui.niceTicks
+import io.github.moonnaya.tempstation.ui.yRange
 import org.junit.Assert.assertEquals
 import org.junit.Test
 

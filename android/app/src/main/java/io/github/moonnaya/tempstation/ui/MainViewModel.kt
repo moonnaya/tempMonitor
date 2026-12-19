@@ -1,15 +1,15 @@
-package com.jfjara.tempstation.ui
+package io.github.moonnaya.tempstation.ui
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.jfjara.tempstation.BuildConfig
-import com.jfjara.tempstation.data.HttpStationSource
-import com.jfjara.tempstation.data.LiveEvent
-import com.jfjara.tempstation.data.LiveReading
-import com.jfjara.tempstation.data.Metric
-import com.jfjara.tempstation.data.Point
-import com.jfjara.tempstation.data.Series
-import com.jfjara.tempstation.data.StationSource
+import io.github.moonnaya.tempstation.BuildConfig
+import io.github.moonnaya.tempstation.data.HttpStationSource
+import io.github.moonnaya.tempstation.data.LiveEvent
+import io.github.moonnaya.tempstation.data.LiveReading
+import io.github.moonnaya.tempstation.data.Metric
+import io.github.moonnaya.tempstation.data.Point
+import io.github.moonnaya.tempstation.data.Series
+import io.github.moonnaya.tempstation.data.StationSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay

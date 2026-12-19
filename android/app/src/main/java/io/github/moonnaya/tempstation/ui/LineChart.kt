@@ -1,4 +1,4 @@
-package com.jfjara.tempstation.ui
+package io.github.moonnaya.tempstation.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.material3.MaterialTheme
@@ -14,7 +14,7 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.jfjara.tempstation.data.Point
+import io.github.moonnaya.tempstation.data.Point
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale

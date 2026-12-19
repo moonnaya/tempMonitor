@@ -1,4 +1,4 @@
-package com.jfjara.tempstation.data
+package io.github.moonnaya.tempstation.data
 
 object Series {
     /** Une puntos de varias fuentes: descarta los anteriores a [fromTs], quita duplicados y ordena por tiempo. */

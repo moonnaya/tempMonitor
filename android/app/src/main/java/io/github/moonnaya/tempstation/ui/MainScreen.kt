@@ -1,4 +1,4 @@
-package com.jfjara.tempstation.ui
+package io.github.moonnaya.tempstation.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
