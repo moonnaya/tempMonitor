@@ -7,12 +7,12 @@ plugins {
 }
 
 android {
-    namespace = "com.jfjara.tempstation"
+    namespace = "io.github.moonnaya.tempstation"
     compileSdk = 37
     buildToolsVersion = "36.1.0"
 
     defaultConfig {
-        applicationId = "com.jfjara.tempstation"
+        applicationId = "io.github.moonnaya.tempstation"
         minSdk = 26
         targetSdk = 36
         versionCode = 1

@@ -1,4 +1,4 @@
-package com.jfjara.tempstation.data
+package io.github.moonnaya.tempstation.data
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable

@@ -1,4 +1,4 @@
-package com.jfjara.tempstation
+package io.github.moonnaya.tempstation
 
 import android.os.Build
 import android.os.Bundle
@@ -13,8 +13,8 @@ import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.jfjara.tempstation.ui.MainScreen
-import com.jfjara.tempstation.ui.MainViewModel
+import io.github.moonnaya.tempstation.ui.MainScreen
+import io.github.moonnaya.tempstation.ui.MainViewModel
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
