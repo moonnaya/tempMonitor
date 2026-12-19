@@ -1,0 +1,9 @@
+# El backend lee las lecturas y el estado de todas las estaciones.
+user backend
+topic read tempstation/+/readings
+topic read tempstation/+/status
+
+# Cada estación solo escribe en sus propios topics: %u es su usuario (= STATION_ID).
+# Así una placa no puede publicar haciéndose pasar por otra.
+pattern write tempstation/%u/readings
+pattern write tempstation/%u/status

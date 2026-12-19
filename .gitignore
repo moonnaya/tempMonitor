@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+backend/data/
+
+# PlatformIO
+firmware/.pio/
+firmware/include/config.h
+
+# Android
+android/.gradle/
+android/.idea/
+android/.kotlin/
+android/build/
+android/app/build/
+android/local.properties
+*.iml
+
+# Editores / SO
+.vscode/
+.DS_Store
+
+# Secretos y material generado por scripts/ (cada instalación genera el suyo)
+certs/
+mosquitto/passwd
+backend/.env
+firmware/include/ca_cert.h
+android/app/src/main/res/raw/tempstation_ca.crt

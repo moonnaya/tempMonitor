@@ -1,0 +1,40 @@
+services:
+  mosquitto:
+    image: eclipse-mosquitto:2
+    ports:
+      - "8883:8883"   # MQTT sobre TLS
+    # En Windows los archivos montados no pueden tener dueño ni permisos de Unix, y Mosquitto exige que
+    # passwd y acl sean del usuario mosquitto y no legibles por otros: se copian al arrancar.
+    command: >
+      sh -c "install -o mosquitto -g mosquitto -m 0700 /mosquitto/secrets/passwd /mosquitto/secrets/acl /mosquitto/config/
+      && exec mosquitto -c /mosquitto/config/mosquitto.conf"
+    volumes:
+      - ./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - ./mosquitto/acl:/mosquitto/secrets/acl:ro
+      - ./mosquitto/passwd:/mosquitto/secrets/passwd:ro
+      - ./certs:/mosquitto/certs:ro
+      - mosquitto-data:/mosquitto/data
+    restart: unless-stopped
+
+  backend:
+    build: ./backend
+    env_file: ./backend/.env   # API_TOKEN, MQTT_USERNAME, MQTT_PASSWORD
+    environment:
+      # Dentro de Docker las rutas y el host cambian respecto a la ejecución local
+      MQTT_HOST: mosquitto
+      MQTT_CA_CERT: /certs/ca.crt
+      SSL_CERTFILE: /certs/server.crt
+      SSL_KEYFILE: /certs/server.key
+      DB_PATH: /data/tempstation.db
+    ports:
+      - "8000:8000"   # HTTPS / WSS
+    volumes:
+      - ./certs:/certs:ro
+      - backend-data:/data
+    depends_on:
+      - mosquitto
+    restart: unless-stopped
+
+volumes:
+  mosquitto-data:
+  backend-data:

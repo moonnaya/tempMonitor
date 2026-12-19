@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Solo HTTPS. Además de las CAs del sistema, se confía en la CA propia de TempStation
+  (generada por scripts/gen-certs.sh y copiada a res/raw), que firma el certificado del backend.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="@raw/tempstation_ca" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>
