@@ -1,20 +1,26 @@
 package io.github.moonnaya.tempstation.ui
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.moonnaya.tempstation.data.Point
+import io.github.moonnaya.tempstation.data.Series
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -68,8 +74,24 @@ fun decimalsFor(ticks: List<Double>): Int {
     return (0..3).firstOrNull { d -> val x = step * 10.0.pow(d); abs(x - x.roundToLong()) < 1e-6 } ?: 3
 }
 
+/** Los puntos del rango visible más el vecino de cada lado, para que la línea llegue hasta los bordes. */
+fun visiblePoints(points: List<Point>, fromTs: Long, toTs: Long): List<Point> {
+    val first = points.indexOfFirst { it.ts >= fromTs }.let { if (it < 0) points.size else it }
+    val last = points.indexOfLast { it.ts <= toTs }
+    if (last < first - 1) return emptyList()
+    return points.subList(maxOf(0, first - 1), minOf(points.size, last + 2))
+}
+
+/** Formato de las horas del eje X según lo que abarca la ventana: segundos, horas o fecha y hora. */
+fun timePattern(spanMs: Long): String = when {
+    spanMs <= 10 * 60_000L -> "HH:mm:ss"
+    spanMs <= 3 * 3_600_000L -> "HH:mm"
+    else -> "dd/MM HH:mm"
+}
+
 /**
- * Gráfica de líneas con el tiempo en X (de [fromTs] a [toTs]) y la medida en Y: una línea por estación.
+ * Gráfica de líneas con el tiempo en X (de [fromTs] a [toTs]) y la medida en Y: una línea por sensor de cada placa.
+ * Arrastrar en horizontal llama a [onPan] con lo arrastrado como fracción del ancho (positivo = hacia la derecha).
  * Dibujada a mano con Canvas para no depender de librerías de gráficas.
  */
 @Composable
@@ -78,6 +100,7 @@ fun LineChart(
     fromTs: Long,
     toTs: Long,
     minSpan: Double,
+    onPan: (Float) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val measurer = rememberTextMeasurer()
@@ -85,17 +108,27 @@ fun LineChart(
     val gridColor = MaterialTheme.colorScheme.outlineVariant
     val labelStyle = TextStyle(color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
     val emptyStyle = TextStyle(color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
-    val timeFormat = SimpleDateFormat(if (toTs - fromTs <= 10 * 60_000L) "HH:mm:ss" else "HH:mm", Locale.getDefault())
+    val timeFormat = SimpleDateFormat(timePattern(toTs - fromTs), Locale.getDefault())
 
-    val visible = lines.map { it.copy(points = it.points.filter { p -> p.ts in fromTs..toTs }) }
-    val range = yRange(visible.flatMap { l -> l.points.map { it.value } }, minSpan)
+    val visible = lines.map { it.copy(points = visiblePoints(it.points, fromTs, toTs)) }
+    // La escala Y solo con lo que de verdad está dentro de la ventana
+    val range = yRange(visible.flatMap { l -> l.points.filter { it.ts in fromTs..toTs }.map { it.value } }, minSpan)
     val ticks = niceTicks(range)
     val decimals = decimalsFor(ticks)
 
-    Canvas(modifier) {
+    // pointerInput(Unit) no se reinicia al recomponer: sin esto usaría siempre el onPan (y la ventana) del principio
+    val currentOnPan by rememberUpdatedState(onPan)
+    Canvas(
+        modifier.pointerInput(Unit) {
+            detectHorizontalDragGestures { change, dragAmount ->
+                change.consume()
+                currentOnPan(dragAmount / size.width)
+            }
+        },
+    ) {
         val yLabels = ticks.map { measurer.measure(String.format(Locale.getDefault(), "%.${decimals}f", it), labelStyle) }
         val left = (yLabels.maxOfOrNull { it.size.width } ?: 0) + 8.dp.toPx()
-        val bottomLabelHeight = measurer.measure("00:00", labelStyle).size.height
+        val bottomLabelHeight = measurer.measure(timeFormat.format(Date(toTs)), labelStyle).size.height
         val top = bottomLabelHeight / 2f
         val bottom = size.height - bottomLabelHeight - 6.dp.toPx()
         val right = size.width - 6.dp.toPx()
@@ -111,8 +144,8 @@ fun LineChart(
             drawLine(gridColor, Offset(left, y(v)), Offset(right, y(v)), strokeWidth = 1f)
             drawText(label, topLeft = Offset(left - label.size.width - 6.dp.toPx(), y(v) - label.size.height / 2f))
         }
-        // Etiquetas del eje X (tiempo)
-        val xTicks = 4
+        // Etiquetas del eje X (tiempo); con fecha son más anchas y caben menos
+        val xTicks = if (toTs - fromTs > 3 * 3_600_000L) 3 else 4
         for (i in 0..xTicks) {
             val ts = fromTs + (toTs - fromTs) * i / xTicks
             val label = measurer.measure(timeFormat.format(Date(ts)), labelStyle)
@@ -121,23 +154,32 @@ fun LineChart(
             drawText(label, topLeft = Offset(xPos, bottom + 4.dp.toPx()))
         }
 
-        if (visible.all { it.points.isEmpty() }) {
+        if (visible.all { l -> l.points.none { it.ts in fromTs..toTs } }) {
             val text = measurer.measure("Sin datos en este intervalo", emptyStyle)
             drawText(text, topLeft = Offset(left + (width - text.size.width) / 2f, top + (height - text.size.height) / 2f))
             return@Canvas
         }
 
-        for (line in visible) {
-            if (line.points.isEmpty()) continue
-            val path = Path()
-            line.points.forEachIndexed { i, p ->
-                if (i == 0) path.moveTo(x(p.ts), y(p.value)) else path.lineTo(x(p.ts), y(p.value))
+        // Las líneas se recortan al área de la gráfica: los vecinos de fuera solo sirven para llegar al borde.
+        clipRect(left, top - 6.dp.toPx(), right + 6.dp.toPx(), bottom) {
+            for (line in visible) {
+                for (segment in Series.segments(line.points)) {
+                    if (segment.size == 1) {
+                        // Punto aislado entre dos huecos: sin él no se vería nada
+                        drawCircle(line.color, radius = 2.dp.toPx(), center = Offset(x(segment[0].ts), y(segment[0].value)))
+                        continue
+                    }
+                    val path = Path()
+                    segment.forEachIndexed { i, p ->
+                        if (i == 0) path.moveTo(x(p.ts), y(p.value)) else path.lineTo(x(p.ts), y(p.value))
+                    }
+                    drawPath(path, line.color, style = Stroke(width = 2.dp.toPx(), join = StrokeJoin.Round))
+                }
             }
-            drawPath(path, line.color, style = Stroke(width = 2.dp.toPx(), join = StrokeJoin.Round))
         }
-        // Último valor de cada estación: punto con anillo del color de fondo para que se distinga si se solapan.
+        // Último valor visible de cada sensor: punto con anillo del color de fondo para que se distinga si se solapan.
         for (line in visible) {
-            val last = line.points.lastOrNull() ?: continue
+            val last = line.points.lastOrNull { it.ts in fromTs..toTs } ?: continue
             val c = Offset(x(last.ts), y(last.value))
             drawCircle(surface, radius = 6.dp.toPx(), center = c)
             drawCircle(line.color, radius = 4.dp.toPx(), center = c)

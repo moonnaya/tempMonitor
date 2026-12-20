@@ -4,6 +4,7 @@ import io.github.moonnaya.tempstation.data.Point
 import io.github.moonnaya.tempstation.data.Series
 import io.github.moonnaya.tempstation.ui.decimalsFor
 import io.github.moonnaya.tempstation.ui.niceTicks
+import io.github.moonnaya.tempstation.ui.visiblePoints
 import io.github.moonnaya.tempstation.ui.yRange
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -41,5 +42,22 @@ class SeriesTest {
         // Ninguna etiqueta repetida (el fallo de la versión anterior)
         val labels = ticks.map { String.format("%.${decimalsFor(ticks)}f", it) }
         assertEquals(labels.size, labels.toSet().size)
+    }
+
+    @Test
+    fun `la linea se corta en los huecos de datos`() {
+        // Una lectura cada 5 s, un hueco de 10 min y otra vez cada 5 s
+        val pts = (0L..4L).map { p(it * 5_000) } + (0L..4L).map { p(620_000 + it * 5_000) }
+        val segments = Series.segments(pts)
+        assertEquals(listOf(5, 5), segments.map { it.size })
+        // Sin huecos, un solo tramo
+        assertEquals(1, Series.segments((0L..20L).map { p(it * 5_000) }).size)
+    }
+
+    @Test
+    fun `puntos visibles incluyen un vecino a cada lado para llegar a los bordes`() {
+        val pts = (0L..10L).map { p(it * 10) }
+        assertEquals(listOf(20L, 30L, 40L, 50L, 60L), visiblePoints(pts, 25, 55).map { it.ts })
+        assertEquals(emptyList<Long>(), visiblePoints(pts, 200, 300).map { it.ts }.drop(1))
     }
 }

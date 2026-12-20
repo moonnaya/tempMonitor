@@ -3,6 +3,7 @@
 import json
 import logging
 import math
+import re
 import time
 from dataclasses import dataclass
 
@@ -19,37 +20,63 @@ class InvalidMessage(ValueError):
 
 @dataclass(frozen=True)
 class Reading:
-    station_id: str
+    device_id: str
+    sensor_id: str
     ts: int
     values: dict[str, float]
+    device_name: str | None = None
+    sensor_name: str | None = None
 
     def to_json(self) -> dict:
-        return {"type": "reading", "station_id": self.station_id, "ts": self.ts, "values": self.values}
+        return {
+            "type": "reading", "device_id": self.device_id, "sensor_id": self.sensor_id,
+            "device_name": self.device_name, "sensor_name": self.sensor_name,
+            "ts": self.ts, "values": self.values,
+        }
 
 
 @dataclass(frozen=True)
 class Status:
-    station_id: str
+    device_id: str
     online: bool
     ts: int
 
     def to_json(self) -> dict:
-        return {"type": "status", "station_id": self.station_id, "online": self.online, "ts": self.ts}
+        return {"type": "status", "device_id": self.device_id, "online": self.online, "ts": self.ts}
+
+
+# IDs de placa y sensor: letras, números y . _ : - (los de la ESP32 son p. ej. "esp32-7c9ebd4a12f0" e "i2c0").
+ID_PATTERN = re.compile(r"[A-Za-z0-9._:-]{1,64}")
+MAX_NAME = 64
 
 
 def split_topic(topic: str) -> tuple[str, str]:
-    """tempstation/<station_id>/<kind> -> (station_id, kind)."""
+    """tempstation/<device_id>/<kind> -> (device_id, kind)."""
     parts = topic.split("/")
     if len(parts) != 3 or parts[0] != "tempstation" or not parts[1] or parts[2] not in {"readings", "status"}:
         raise InvalidMessage(f"topic inesperado: {topic}")
     return parts[1], parts[2]
 
 
+def _name(raw: object) -> str | None:
+    """Alias opcional: texto no vacío, recortado a MAX_NAME caracteres. Cualquier otra cosa se ignora."""
+    if isinstance(raw, str) and raw.strip():
+        return raw.strip()[:MAX_NAME]
+    return None
+
+
 def parse_message(topic: str, payload: bytes, now_ms: int) -> Reading:
-    """Payload: JSON con las medidas, p. ej. {"temperature": 21.4, "humidity": 48.1, "pressure": 1013.2}.
-    Si trae "ts" (epoch en segundos, de una ESP32 con NTP) se usa; si no, la hora de recepción.
+    """Payload de una lectura de un sensor (un módulo AHT20+BMP280) de una placa:
+
+        {"deviceId": "esp32-7c9ebd4a12f0", "sensorId": "i2c0",
+         "deviceName": "salon", "sensorName": "ventana",          (opcionales)
+         "values": {"temperature": 21.4, "humidity": 48.1, "pressure": 1013.2},
+         "ts": 1766000000}                                        (opcional, epoch en segundos)
+
+    El deviceId tiene que coincidir con el del topic: la ACL de Mosquitto garantiza que cada placa solo
+    publica en su topic, así que esto impide que una placa envíe datos en nombre de otra.
     """
-    station_id, kind = split_topic(topic)
+    topic_device, kind = split_topic(topic)
     if kind != "readings":
         raise InvalidMessage(f"no es un topic de lecturas: {topic}")
 
@@ -60,9 +87,19 @@ def parse_message(topic: str, payload: bytes, now_ms: int) -> Reading:
     if not isinstance(data, dict):
         raise InvalidMessage("el payload debe ser un objeto JSON")
 
+    device_id = data.get("deviceId")
+    if device_id != topic_device:
+        raise InvalidMessage(f"deviceId {device_id!r} no coincide con el del topic ({topic_device!r})")
+    sensor_id = data.get("sensorId")
+    if not isinstance(sensor_id, str) or not ID_PATTERN.fullmatch(sensor_id):
+        raise InvalidMessage(f"sensorId no válido: {sensor_id!r}")
+
+    raw_values = data.get("values")
+    if not isinstance(raw_values, dict):
+        raise InvalidMessage('falta el objeto "values" con las medidas')
     values: dict[str, float] = {}
     for metric in METRICS:
-        raw = data.get(metric)
+        raw = raw_values.get(metric)
         if isinstance(raw, (int, float)) and not isinstance(raw, bool) and math.isfinite(raw):
             values[metric] = float(raw)
     if not values:
@@ -74,18 +111,19 @@ def parse_message(topic: str, payload: bytes, now_ms: int) -> Reading:
     if isinstance(raw_ts, (int, float)) and not isinstance(raw_ts, bool) and raw_ts > 1_577_836_800:
         ts = int(raw_ts * 1000)
 
-    return Reading(station_id=station_id, ts=ts, values=values)
+    return Reading(device_id=device_id, sensor_id=sensor_id, ts=ts, values=values,
+                   device_name=_name(data.get("deviceName")), sensor_name=_name(data.get("sensorName")))
 
 
 def parse_status(topic: str, payload: bytes, now_ms: int) -> Status:
     """La ESP32 publica "online" al conectar; el broker publica "offline" (Last Will) si se cae."""
-    station_id, kind = split_topic(topic)
+    device_id, kind = split_topic(topic)
     if kind != "status":
         raise InvalidMessage(f"no es un topic de estado: {topic}")
     text = payload.decode("utf-8", errors="replace").strip().lower()
     if text not in {"online", "offline"}:
         raise InvalidMessage(f"estado desconocido: {text!r}")
-    return Status(station_id=station_id, online=text == "online", ts=now_ms)
+    return Status(device_id=device_id, online=text == "online", ts=now_ms)
 
 
 class Ingestor:
@@ -99,13 +137,14 @@ class Ingestor:
             _, kind = split_topic(topic)
             if kind == "status":
                 status = parse_status(topic, payload, now_ms)
-                self._db.set_status(status.station_id, status.online, status.ts)
+                self._db.set_status(status.device_id, status.online, status.ts)
                 await self._hub.broadcast(status.to_json())
                 return status
             reading = parse_message(topic, payload, now_ms)
         except InvalidMessage as exc:
             log.warning("Mensaje descartado (%s): %s", topic, exc)
             return None
-        self._db.insert_reading(reading.station_id, reading.ts, reading.values)
+        self._db.insert_reading(reading.device_id, reading.sensor_id, reading.ts, reading.values,
+                               reading.device_name, reading.sensor_name)
         await self._hub.broadcast(reading.to_json())
         return reading
