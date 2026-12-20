@@ -6,17 +6,26 @@
 #define WIFI_PASSWORD "mi-contraseña"
 
 // Broker MQTT: IP del ordenador donde corre Mosquitto (no uses "localhost")
-#define MQTT_HOST "192.168.1.50"
+#define MQTT_HOST "192.168.1.100"
 #define MQTT_PORT 8883  // TLS
-// El usuario MQTT es el STATION_ID. Contraseña: scripts/add-mqtt-user.sh <STATION_ID>
+
+// El usuario MQTT es el ID de la placa (esp32-<MAC>), que se imprime por el puerto serie al arrancar.
+// Contraseña: scripts/add-mqtt-user.sh <ID de la placa>
 #define MQTT_PASSWORD ""
 
-// Identificador de la estación, único por placa: publica en tempstation/<STATION_ID>/readings
-#define STATION_ID "estacion-1"
+// Nombre legible opcional de la placa en la app (vacío = se muestra su ID)
+#define DEVICE_NAME ""
 
-// Cada cuánto se envía una lectura
+// Cada cuánto se envía una lectura de cada módulo
 #define PUBLISH_INTERVAL_MS 5000
 
-// Bus I2C (pines por defecto de la ESP32 DevKit)
-#define I2C_SDA 21
-#define I2C_SCL 22
+// Módulos AHT20+BMP280, uno por bus I2C: el AHT20 tiene la dirección fija (0x38) y no caben dos en el
+// mismo bus. El ID de cada módulo es el de su bus ("i2c0", "i2c1"); el nombre es opcional (vacío = ID).
+#define SENSOR0_SDA 21
+#define SENSOR0_SCL 22
+#define SENSOR0_NAME ""
+
+// Segundo módulo (opcional): descomenta estas tres líneas
+// #define SENSOR1_SDA 25
+// #define SENSOR1_SCL 26
+// #define SENSOR1_NAME ""

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Crea (o cambia la contraseña de) un usuario de Mosquitto y la imprime.
 #   ./scripts/add-mqtt-user.sh backend        -> usuario del backend
-#   ./scripts/add-mqtt-user.sh estacion-2     -> una ESP32: el usuario ES su STATION_ID
-# La ACL (mosquitto/acl) solo deja a cada estación publicar en tempstation/<su usuario>/...
+#   ./scripts/add-mqtt-user.sh esp32-7c9ebd4a12f0 -> una ESP32: el usuario ES su ID (se imprime al arrancar)
+# La ACL (mosquitto/acl) solo deja a cada placa publicar en tempstation/<su usuario>/...
 # Después: docker compose restart mosquitto
 set -euo pipefail
 cd "$(dirname "$0")/.."

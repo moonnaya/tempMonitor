@@ -18,9 +18,12 @@ import okhttp3.WebSocketListener
 /** Acceso al backend: histórico por REST y lecturas en directo por WebSocket. */
 interface StationSource {
     suspend fun metrics(): List<Metric>
-    suspend fun stations(): List<Station>
-    /** Puntos de la medida en los últimos [minutes] minutos, por estación. */
-    suspend fun readings(metric: String, minutes: Int): Map<String, List<Point>>
+    suspend fun devices(): List<Device>
+    /**
+     * Puntos de la medida entre [fromTs] y [toTs] (ms epoch), por sensor de cada placa. Si hay más de
+     * [maxPoints] por serie, el backend devuelve la media por tramos.
+     */
+    suspend fun readings(metric: String, fromTs: Long, toTs: Long, maxPoints: Int): Map<SensorKey, List<Point>>
     /** Termina (con o sin error) cuando se cae la conexión; quien la recoge decide si reconectar. */
     fun liveEvents(): Flow<LiveEvent>
 }
@@ -49,16 +52,18 @@ class HttpStationSource(
     override suspend fun metrics(): List<Metric> =
         json.decodeFromString(get("$baseUrl/api/metrics"))
 
-    override suspend fun stations(): List<Station> =
-        json.decodeFromString(get("$baseUrl/api/stations"))
+    override suspend fun devices(): List<Device> =
+        json.decodeFromString(get("$baseUrl/api/devices"))
 
-    override suspend fun readings(metric: String, minutes: Int): Map<String, List<Point>> {
+    override suspend fun readings(metric: String, fromTs: Long, toTs: Long, maxPoints: Int): Map<SensorKey, List<Point>> {
         val url = "$baseUrl/api/readings".toHttpUrl().newBuilder()
             .addQueryParameter("metric", metric)
-            .addQueryParameter("minutes", minutes.toString())
+            .addQueryParameter("from_ts", fromTs.toString())
+            .addQueryParameter("to_ts", toTs.toString())
+            .addQueryParameter("max_points", maxPoints.toString())
             .build()
         return json.decodeFromString<ReadingsResponse>(get(url.toString()))
-            .series.associate { it.stationId to it.points }
+            .series.associate { SensorKey(it.deviceId, it.sensorId) to it.points }
     }
 
     private suspend fun get(url: String): String = withContext(Dispatchers.IO) {
@@ -80,8 +85,13 @@ class HttpStationSource(
             override fun onMessage(webSocket: WebSocket, text: String) {
                 val msg = runCatching { json.decodeFromString<LiveMessage>(text) }.getOrNull() ?: return
                 when (msg.type) {
-                    "reading" -> trySend(LiveEvent.Reading(LiveReading(msg.stationId, msg.ts, msg.values)))
-                    "status" -> msg.online?.let { trySend(LiveEvent.Status(msg.stationId, it)) }
+                    "reading" -> msg.sensorId?.let { sensorId ->
+                        val reading = LiveReading(
+                            SensorKey(msg.deviceId, sensorId), msg.ts, msg.values, msg.deviceName, msg.sensorName,
+                        )
+                        trySend(LiveEvent.Reading(reading))
+                    }
+                    "status" -> msg.online?.let { trySend(LiveEvent.Status(msg.deviceId, it)) }
                 }
             }
 

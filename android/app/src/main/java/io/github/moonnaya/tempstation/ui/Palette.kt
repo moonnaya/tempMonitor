@@ -3,9 +3,9 @@ package io.github.moonnaya.tempstation.ui
 import androidx.compose.ui.graphics.Color
 
 /**
- * Paleta categórica validada (también para daltonismo) en orden fijo: la estación N usa siempre el color N.
+ * Paleta categórica validada (también para daltonismo) en orden fijo: el sensor N usa siempre el color N.
  * El modo oscuro usa los mismos tonos ajustados para fondo oscuro, no otra paleta.
- * Hay 8 colores; a partir de la novena estación se usa un gris neutro (no se inventan colores).
+ * Hay 8 colores; a partir del noveno sensor se usa un gris neutro (no se inventan colores).
  */
 object StationPalette {
     private val light = listOf(0xFF257DE0, 0xFFF47230, 0xFF00B894, 0xFFF2A600, 0xFFEE7FAC, 0xFF008A17, 0xFF6A4CE2, 0xFFEC4647)
